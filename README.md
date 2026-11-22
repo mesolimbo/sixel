@@ -8,7 +8,7 @@ Sixel allows rendering pixel-perfect graphics directly in terminal emulators tha
 
 ### Sixtop - System Monitor
 
-A terminal-based system monitor with real-time updating graphs, similar to Activity Monitor or Task Manager.
+A terminal-based system monitor with real-time updating graphs, similar to Activity Monitor or Task Manager, but in your terminal.
 
 ![Sixtop Screenshot](sixtop/demo/screenshot.png)
 
