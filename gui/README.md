@@ -18,7 +18,7 @@ A proof-of-concept interactive terminal GUI framework demonstrating rich UI comp
 
 - **Keyboard Navigation**: Tab/Shift+Tab for window focus, arrow keys for component interaction
 - **Async Rendering**: Background thread rendering for responsive input handling
-- **Native iTerm2 Protocol**: Fast inline image rendering on macOS using JPEG encoding
+- **Native Protocols**: Fast rendering with the iTerm2 inline image protocol or the Kitty graphics protocol
 - **SOLID Architecture**: Clean, extensible component design
 - **YAML Configuration**: Build GUIs declaratively via config files with variable bindings
 - **Cross-Platform**: Works on Linux, macOS, and Windows
@@ -26,8 +26,9 @@ A proof-of-concept interactive terminal GUI framework demonstrating rich UI comp
 ## Requirements
 
 - Python 3.13+
-- Terminal with sixel support:
+- Terminal with sixel, iTerm2 or Kitty graphics support:
   - iTerm2 (macOS)
+  - Kitty, Ghostty, or Ghostty-based terminals such as Herdr (Kitty graphics protocol)
   - mlterm
   - xterm (compiled with +sixel)
   - Windows Terminal (with appropriate settings)

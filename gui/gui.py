@@ -22,10 +22,10 @@ from typing import Protocol, Tuple, List, Optional, Callable, runtime_checkable
 
 # Platform detection for UI scaling
 IS_MACOS = sys.platform == 'darwin'
-_IS_ITERM2 = os.environ.get('TERM_PROGRAM', '').lower() == 'iterm.app'
-# UI scaling: 2x on macOS with iTerm2 (native protocol is fast enough)
+from sixel import IS_NATIVE_IMAGE_PROTOCOL
+# UI scaling: 2x on macOS with a native image protocol (iTerm2 or Kitty)
 # 1x elsewhere (sixel is slower, let terminal handle HiDPI)
-PLATFORM_SCALE = 2 if (IS_MACOS and _IS_ITERM2) else 1
+PLATFORM_SCALE = 2 if (IS_MACOS and IS_NATIVE_IMAGE_PROTOCOL) else 1
 
 try:
     from PIL import Image

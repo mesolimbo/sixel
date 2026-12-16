@@ -4,7 +4,8 @@ Sixel graphics generation module for GUI demo.
 Sixel encodes 6 vertical pixels per character. Each character value is 63 + bitmask,
 where bit 0 = top pixel, bit 5 = bottom pixel.
 
-Also supports iTerm2 inline image protocol for better performance on iTerm2.
+Also supports the iTerm2 inline image protocol and the Kitty graphics protocol
+(Kitty, Ghostty and Ghostty-based terminals such as Herdr), which are faster than sixel.
 
 Provides GUI-oriented color palette and drawing primitives for interactive components.
 """
@@ -12,6 +13,7 @@ Provides GUI-oriented color palette and drawing primitives for interactive compo
 import base64
 import io
 import os
+import zlib
 from typing import List, Tuple, Dict, Optional
 from pathlib import Path
 
@@ -23,6 +25,25 @@ except ImportError:
 
 # Detect if running in iTerm2 (check TERM_PROGRAM environment variable)
 IS_ITERM2 = os.environ.get('TERM_PROGRAM', '').lower() == 'iterm.app'
+
+# Kitty graphics protocol: Kitty, Ghostty, and terminals built on Ghostty (Herdr)
+_TERM_PROGRAM = os.environ.get('TERM_PROGRAM', '').lower()
+IS_KITTY = (
+    not IS_ITERM2
+    and (_TERM_PROGRAM in ('kitty', 'ghostty') or 'KITTY_WINDOW_ID' in os.environ)
+)
+
+# Native protocols are fast enough for 2x UI scaling and synchronous rendering
+IS_NATIVE_IMAGE_PROTOCOL = IS_ITERM2 or IS_KITTY
+
+# Kitty graphics escape sequences: ESC _ G <keys> ; <base64 payload> ESC \\
+KITTY_IMAGE_START = "\x1b_G"
+KITTY_IMAGE_END = "\x1b\\"
+KITTY_CHUNK_SIZE = 4096  # Max base64 bytes per escape sequence, per the protocol
+
+# Synchronized output (DEC mode 2026): the terminal holds repaints until the end marker
+SYNC_BEGIN = "\x1b[?2026h"
+SYNC_END = "\x1b[?2026l"
 
 # iTerm2 inline image protocol escape sequences
 # Format: ESC ] 1337 ; File = [args] : base64data BEL
@@ -914,6 +935,59 @@ def pixels_to_iterm2(pixels: List[List[int]], width: int, height: int) -> str:
         return _pixels_to_iterm2_slow(pixels, width, height)
 
 
+_KITTY_IMAGE_ID = 2
+
+
+def pixels_to_kitty(pixels: List[List[int]], width: int, height: int) -> str:
+    """
+    Convert a 2D pixel buffer to Kitty graphics protocol escape sequences.
+
+    Sends zlib-compressed raw RGB, alternating between two image ids: the new
+    frame is placed before the old one is deleted, so there is never a moment
+    with no image on screen.
+    """
+    global _KITTY_IMAGE_ID
+    new_id = 2 if _KITTY_IMAGE_ID == 1 else 1
+    old_id, _KITTY_IMAGE_ID = _KITTY_IMAGE_ID, new_id
+
+    color_table = _get_iterm2_color_table()
+    table_len = len(color_table)
+    try:
+        flat = b"".join(bytes(row) for row in pixels)
+        img = Image.frombytes('P', (width, height), flat)
+        palette = []
+        for i in range(256):
+            palette.extend(color_table[i] if i < table_len else (0, 0, 0))
+        img.putpalette(palette)
+        rgb = img.convert("RGB").tobytes()
+    except (ValueError, TypeError, NameError):
+        # Indices above 255, or PIL missing
+        rgb_bytes = bytearray(width * height * 3)
+        idx = 0
+        for row in pixels:
+            for color_idx in row:
+                rgb_bytes[idx:idx + 3] = color_table[color_idx] if color_idx < table_len else (0, 0, 0)
+                idx += 3
+        rgb = bytes(rgb_bytes)
+
+    payload = base64.b64encode(zlib.compress(rgb, 1))
+    chunks = [payload[i:i + KITTY_CHUNK_SIZE] for i in range(0, len(payload), KITTY_CHUNK_SIZE)] or [b""]
+
+    # q=2 suppresses replies, which would otherwise arrive on stdin as keystrokes
+    out = [SYNC_BEGIN]
+    for n, chunk in enumerate(chunks):
+        more = 1 if n < len(chunks) - 1 else 0
+        if n == 0:
+            keys = f"a=T,f=24,o=z,s={width},v={height},i={new_id},p=1,q=2,m={more}"
+        else:
+            keys = f"m={more}"
+        out.append(f"{KITTY_IMAGE_START}{keys};{chunk.decode('ascii')}{KITTY_IMAGE_END}")
+    # d=I also frees the old image's data, not just its placement
+    out.append(f"{KITTY_IMAGE_START}a=d,d=I,i={old_id},q=2{KITTY_IMAGE_END}")
+    out.append(SYNC_END)
+    return "".join(out)
+
+
 def get_preferred_image_encoder():
     """
     Get the best image encoding function for the current terminal.
@@ -923,4 +997,6 @@ def get_preferred_image_encoder():
     """
     if IS_ITERM2 and PIL_AVAILABLE:
         return pixels_to_iterm2
+    if IS_KITTY:
+        return pixels_to_kitty
     return pixels_to_sixel

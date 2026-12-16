@@ -22,7 +22,7 @@ from typing import Optional, Callable
 from gui import GUIState, TextInput
 from renderer import GUIRenderer
 from terminals import Terminal, KeyEvent, InputEvent
-from sixel import IS_ITERM2
+from sixel import IS_NATIVE_IMAGE_PROTOCOL
 
 # Platform detection for render timing
 IS_MACOS = sys.platform == 'darwin'
@@ -304,10 +304,10 @@ def run_app_loop(  # pragma: no cover
             input_thread = InputThread(terminal, event_queue)
             input_thread.start()
 
-            # On macOS with sixel (not iTerm2), use async rendering to keep input responsive
-            # iTerm2's native protocol is fast enough for synchronous rendering
+            # On macOS with sixel (no native protocol), use async rendering to keep input responsive
+            # Native protocols (iTerm2, Kitty) are fast enough for synchronous rendering
             # On other platforms, use synchronous rendering (faster overall)
-            use_async_rendering = IS_MACOS and not IS_ITERM2
+            use_async_rendering = IS_MACOS and not IS_NATIVE_IMAGE_PROTOCOL
             if use_async_rendering:
                 render_thread = RenderThread(renderer, gui_state)
                 render_thread.start()

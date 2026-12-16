@@ -12,10 +12,10 @@ from typing import List, Optional, Tuple
 
 # Platform detection for UI scaling
 IS_MACOS = sys.platform == 'darwin'
-_IS_ITERM2 = os.environ.get('TERM_PROGRAM', '').lower() == 'iterm.app'
-# UI scaling: 2x on macOS with iTerm2 (native protocol is fast enough)
+from sixel import IS_NATIVE_IMAGE_PROTOCOL
+# UI scaling: 2x on macOS with a native image protocol (iTerm2 or Kitty)
 # 1x elsewhere (sixel is slower, let terminal handle HiDPI)
-PLATFORM_SCALE = 2 if (IS_MACOS and _IS_ITERM2) else 1
+PLATFORM_SCALE = 2 if (IS_MACOS and IS_NATIVE_IMAGE_PROTOCOL) else 1
 
 from sixel import (
     create_pixel_buffer,
@@ -72,8 +72,8 @@ class GUIRenderer:
         """
         self.width = width
         self.height = height
-        # Font scale: 4 on macOS with iTerm2 (matches 2x UI scaling), 2 elsewhere
-        self.scale = 4 if (IS_MACOS and _IS_ITERM2) else 2
+        # Font scale: 4 on macOS with a native image protocol (matches 2x UI scaling), 2 elsewhere
+        self.scale = 4 if (IS_MACOS and IS_NATIVE_IMAGE_PROTOCOL) else 2
         self.bold = True
         self._platform_scale = PLATFORM_SCALE
 

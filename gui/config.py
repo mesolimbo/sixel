@@ -15,11 +15,11 @@ import yaml
 
 # Platform detection
 IS_MACOS = sys.platform == 'darwin'
-IS_ITERM2 = os.environ.get('TERM_PROGRAM', '').lower() == 'iterm.app'
+from sixel import IS_NATIVE_IMAGE_PROTOCOL
 
-# UI scaling: 2x on macOS with iTerm2 (native protocol is fast enough)
+# UI scaling: 2x on macOS with a native image protocol (iTerm2 or Kitty)
 # 1x elsewhere (sixel is slower, let terminal handle HiDPI)
-PLATFORM_SCALE = 2 if (IS_MACOS and IS_ITERM2) else 1
+PLATFORM_SCALE = 2 if (IS_MACOS and IS_NATIVE_IMAGE_PROTOCOL) else 1
 
 from gui import (
     GUIState,

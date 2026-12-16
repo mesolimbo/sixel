@@ -12,7 +12,7 @@ Usage:
     Otherwise, the built-in demo GUI will be used.
 
 Requirements:
-    - Terminal with sixel support (e.g., iTerm2, mlterm, xterm +sixel)
+    - Terminal with sixel, iTerm2 or Kitty graphics support (e.g., iTerm2, Kitty, Ghostty, mlterm)
     - Terminal with mouse tracking support
 """
 
@@ -39,7 +39,7 @@ from gui import (
     ImageDisplay,
 )
 from config import build_gui_from_config, apply_bindings, PLATFORM_SCALE
-from sixel import IS_ITERM2
+from sixel import IS_ITERM2, IS_KITTY
 
 
 def create_demo_gui() -> GUIState:
@@ -441,6 +441,8 @@ def main():
     print("=" * 50)
     if IS_ITERM2:
         print("Rendering: iTerm2 inline image protocol (optimized)")
+    elif IS_KITTY:
+        print("Rendering: Kitty graphics protocol")
     else:
         print("Rendering: Sixel graphics protocol")
     print("Tab: Next window | Up/Down: Select item | Left/Right: Adjust")

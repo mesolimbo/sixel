@@ -28,13 +28,18 @@ from gui import (
     ListBox,
     ImageDisplay,
 )
-from sixel import SIXEL_START, SIXEL_END, ITERM2_IMAGE_START, ITERM2_IMAGE_END, IS_ITERM2
+from sixel import (
+    SIXEL_START, SIXEL_END, ITERM2_IMAGE_START, ITERM2_IMAGE_END,
+    SYNC_BEGIN, SYNC_END, IS_ITERM2, IS_KITTY,
+)
 
 
 def frame_has_valid_format(frame: str) -> bool:
-    """Check if frame output has a valid terminal graphics format (sixel or iTerm2)."""
+    """Check if frame output has a valid terminal graphics format (sixel, iTerm2 or Kitty)."""
     if IS_ITERM2:
         return frame.startswith(ITERM2_IMAGE_START) and frame.endswith(ITERM2_IMAGE_END)
+    if IS_KITTY:
+        return frame.startswith(SYNC_BEGIN) and frame.endswith(SYNC_END)
     return frame.startswith(SIXEL_START) and frame.endswith(SIXEL_END)
 
 

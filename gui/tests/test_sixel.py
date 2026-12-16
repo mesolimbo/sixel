@@ -14,6 +14,8 @@ Tests cover:
 """
 
 import sys
+import re
+
 import pytest
 from pathlib import Path
 
@@ -39,6 +41,7 @@ from sixel import (
     draw_slider,
     _encode_rle,
     pixels_to_sixel,
+    pixels_to_kitty,
     COLORS,
     COLOR_INDICES,
     FONT,
@@ -46,6 +49,9 @@ from sixel import (
     FONT_HEIGHT,
     SIXEL_START,
     SIXEL_END,
+    KITTY_CHUNK_SIZE,
+    SYNC_BEGIN,
+    SYNC_END,
     SIXEL_NEWLINE,
     SIXEL_CARRIAGE_RETURN,
 )
@@ -353,6 +359,51 @@ class TestPixelsToSixel:
         buffer = create_pixel_buffer(10, 12)
         result = pixels_to_sixel(buffer, 10, 12)
         assert '"1;1;10;12' in result
+
+
+class TestPixelsToKitty:
+    """Tests for the Kitty graphics protocol encoder."""
+
+    @staticmethod
+    def _decode(result):
+        import base64
+        import re
+        import zlib
+        parts = re.findall(r"\x1b_G([^;]*);([^\x1b]*)\x1b\\", result)
+        payload = b"".join(base64.b64decode(data) for _, data in parts)
+        return parts, zlib.decompress(payload)
+
+    def test_basic_output_structure(self):
+        buffer = create_pixel_buffer(10, 10)
+        result = pixels_to_kitty(buffer, 10, 10)
+        assert result.startswith(SYNC_BEGIN)
+        assert result.endswith(SYNC_END)
+        assert "a=T,f=24,o=z,s=10,v=10," in result
+
+    def test_alternates_ids_and_deletes_previous_frame(self):
+        buffer = create_pixel_buffer(4, 4)
+        first = pixels_to_kitty(buffer, 4, 4)
+        second = pixels_to_kitty(buffer, 4, 4)
+        first_id = re.search(r"a=T,[^;]*,i=(\d)", first).group(1)
+        second_id = re.search(r"a=T,[^;]*,i=(\d)", second).group(1)
+        assert first_id != second_id
+        assert f"a=d,d=I,i={first_id},q=2" in second
+        assert second.index("a=T") < second.index("a=d")
+
+    def test_payload_is_rgb_pixels(self):
+        buffer = create_pixel_buffer(4, 3, COLOR_INDICES["error"])
+        _, rgb = self._decode(pixels_to_kitty(buffer, 4, 3))
+        assert rgb == bytes(COLORS["error"]) * 12
+
+    def test_large_frames_are_chunked(self):
+        import random
+        rng = random.Random(0)
+        buffer = [[rng.randrange(len(COLORS)) for _ in range(200)] for _ in range(200)]
+        parts, rgb = self._decode(pixels_to_kitty(buffer, 200, 200))
+        assert len(parts) > 1
+        assert all(len(data) <= KITTY_CHUNK_SIZE for _, data in parts)
+        assert [keys.endswith("m=1") for keys, _ in parts] == [True] * (len(parts) - 1) + [False]
+        assert len(rgb) == 200 * 200 * 3
 
 
 class TestConstants:
